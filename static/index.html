@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa segnale DVB-T</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e3e3e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --series-1-dim: #b6d5f8;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2c2c2c;
+    --grid: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-1-dim: #1b3d66;
+    --good: #0aac23;
+    --good-text: #3fcf55;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.sub { color: var(--text-secondary); margin: 0 0 20px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+.card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+.card .hint { color: var(--text-secondary); font-size: 13px; margin: 0 0 14px; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
+button, input { font: inherit; color: inherit; }
+button { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+input[type=number] { width: 78px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+label.inl { color: var(--text-secondary); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.sweepopts { display: none; gap: 10px; align-items: center; }
+.sweepopts.on { display: inline-flex; }
+.stats { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 12px; }
+.stat .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .l { color: var(--text-secondary); font-size: 12px; }
+.chartwrap { position: relative; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 18px; font-size: 12px; color: var(--text-secondary); margin-top: 8px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 2; }
+.tip b { font-size: 13px; }
+.tip .k { color: var(--text-secondary); }
+.lock { color: var(--good-text); font-weight: 600; }
+.progress { height: 3px; background: var(--grid); border-radius: 2px; overflow: hidden; margin-bottom: 14px; }
+.progress div { height: 100%; width: 0; background: var(--series-1); transition: width .2s; }
+.status { color: var(--text-secondary); font-size: 13px; min-height: 1.4em; }
+.status.err { color: var(--critical); }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 500; }
+.watchrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.big { font-size: 56px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 20px; color: var(--text-secondary); font-weight: 500; }
+.meterline { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header><h1>Mappa segnale DVB-T</h1></header>
+  <p class="sub">Chiavetta ITE IT9135: potenza ricevuta canale per canale e aggancio dei multiplex.</p>
+
+  <section class="card">
+    <h2>Scansione</h2>
+    <p class="hint">Tocca una barra per tenere quel canale sotto controllo dal vivo, qui sotto.</p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Modalità">
+        <button id="mTv" aria-pressed="true">Canali TV Italia</button>
+        <button id="mSweep" aria-pressed="false">Spazzata libera</button>
+      </div>
+      <label class="inl" id="opt5g"><input type="checkbox" id="c5g"> includi 49–60 (ora 5G)</label>
+      <span class="sweepopts" id="sweepOpts">
+        <label class="inl">da <input type="number" id="sStart" value="170"> MHz</label>
+        <label class="inl">a <input type="number" id="sStop" value="870"> MHz</label>
+        <label class="inl">passo <input type="number" id="sStep" value="4"> MHz</label>
+      </span>
+      <button class="primary" id="go">Avvia scansione</button>
+      <button id="stop" disabled>Ferma</button>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stLock">–</div><div class="l">multiplex agganciati</div></div>
+      <div class="stat"><div class="v" id="stMax">–</div><div class="l">potenza massima</div></div>
+      <div class="stat"><div class="v" id="stMed">–</div><div class="l">potenza mediana</div></div>
+    </div>
+    <div class="chartwrap" id="wrap">
+      <svg id="chart" viewBox="0 0 1100 300" role="img" aria-label="Potenza del segnale per canale"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--series-1)"></i>potenza relativa (%)</span>
+      <span><i style="background:var(--good)"></i>✓ multiplex agganciato</span>
+    </div>
+    <p class="status" id="status">Pronta. Premi «Avvia scansione».</p>
+    <details><summary>Tabella dei valori</summary>
+      <table><thead><tr><th>Canale</th><th>MHz</th><th>Potenza %</th><th>Stato</th></tr></thead><tbody id="tbody"></tbody></table>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Monitor dal vivo</h2>
+    <p class="hint">Sposta l'antenna (vicino a una finestra, più in alto) e guarda se la potenza sale. La scansione e il monitor non vanno insieme.</p>
+    <div class="watchrow">
+      <label class="inl">frequenza <input type="number" id="wFreq" value="522" step="0.5"> MHz</label>
+      <button class="primary" id="wGo">Avvia monitor</button>
+      <button id="wStop" disabled>Ferma</button>
+    </div>
+    <div class="meterline">
+      <div><div class="big" id="wVal">–<small>%</small></div><div class="stat"><div class="l" id="wFreqLbl">nessun canale</div></div></div>
+      <div class="stat"><div class="v" id="wLock">–</div><div class="l">aggancio</div></div>
+      <div class="stat"><div class="v" id="wPeak">–</div><div class="l">picco della sessione</div></div>
+    </div>
+    <div class="chartwrap" id="wwrap">
+      <svg id="wchart" viewBox="0 0 1100 160" role="img" aria-label="Andamento della potenza nel tempo"></svg>
+      <div class="tip" id="wtip"></div>
+    </div>
+    <p class="status" id="wStatus"></p>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p && p.appendChild(e); return e; };
+let mode = "tv", points = [], es = null, wes = null;
+
+// ---------- mode ----------
+function setMode(m) {
+  mode = m;
+  $("mTv").setAttribute("aria-pressed", m === "tv");
+  $("mSweep").setAttribute("aria-pressed", m === "sweep");
+  $("sweepOpts").classList.toggle("on", m === "sweep");
+  $("opt5g").style.display = m === "tv" ? "" : "none";
+}
+$("mTv").onclick = () => setMode("tv");
+$("mSweep").onclick = () => setMode("sweep");
+
+// ---------- bar chart ----------
+const W = 1100, H = 300, M = { l: 40, r: 8, t: 22, b: 38 };
+function drawChart() {
+  const svg = $("chart"); svg.innerHTML = "";
+  const n = Math.max(points.length, 1);
+  const iw = W - M.l - M.r, ih = H - M.t - M.b;
+  const slot = iw / n, gap = Math.min(2, slot * 0.25), bw = Math.max(1, slot - gap);
+  const y = v => M.t + ih - (v / 100) * ih;
+  for (const t of [0, 25, 50, 75, 100]) {
+    el("line", { x1: M.l, x2: W - M.r, y1: y(t), y2: y(t), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    el("text", { x: M.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = t + "%";
+  }
+  const labelEvery = Math.ceil(n / (iw / 30));
+  points.forEach((p, i) => {
+    const x = M.l + i * slot + gap / 2;
+    if (i % labelEvery === 0 || p.name === "21") {
+      const t = el("text", { x: x + bw / 2, y: H - M.b + 16, "text-anchor": "middle" }, svg);
+      t.textContent = p.name;
+    }
+    if (mode === "tv" && i > 0 && points[i - 1].band !== p.band) {
+      el("line", { x1: x - gap / 2, x2: x - gap / 2, y1: M.t, y2: M.t + ih, stroke: "var(--border)", "stroke-dasharray": "3 3" }, svg);
+    }
+    const v = p.strength_pct;
+    if (v != null) {
+      const h = Math.max(2, (v / 100) * ih), r = Math.min(4, bw / 2);
+      const top = M.t + ih - h;
+      // rounded top, square baseline
+      el("path", { d: `M${x},${M.t + ih}V${top + r}Q${x},${top} ${x + r},${top}H${x + bw - r}Q${x + bw},${top} ${x + bw},${top + r}V${M.t + ih}Z`,
+        fill: p.lock ? "var(--good)" : (p.pending ? "var(--series-1-dim)" : "var(--series-1)") }, svg);
+      if (p.lock) el("text", { x: x + bw / 2, y: top - 6, "text-anchor": "middle", style: "fill:var(--good-text);font-weight:600" }, svg).textContent = "✓";
+    }
+    const hit = el("rect", { x: M.l + i * slot, y: M.t, width: slot, height: ih + 20, fill: "transparent", style: "cursor:pointer" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(ev, p));
+    hit.addEventListener("mouseleave", () => $("tip").style.display = "none");
+    hit.addEventListener("click", () => { $("wFreq").value = p.freq; startWatch(); });
+  });
+  el("text", { x: M.l, y: H - 4 }, svg).textContent = mode === "tv" ? "canale (VHF lettere, UHF numeri)" : "frequenza (MHz)";
+}
+function showTip(ev, p) {
+  const tip = $("tip"), r = $("wrap").getBoundingClientRect();
+  const v = p.strength_pct == null ? "in attesa" : p.strength_pct.toFixed(0) + "%";
+  tip.innerHTML = `<b>${mode === "tv" ? "Canale " + p.name : p.freq + " MHz"}</b><br>` +
+    `<span class="k">Frequenza</span> ${p.freq} MHz<br><span class="k">Potenza</span> ${v}<br>` +
+    (p.strength_pct == null ? "" : p.lock ? `<span class="lock">✓ multiplex agganciato</span>` : `<span class="k">nessun multiplex</span>`);
+  tip.style.display = "block";
+  let x = ev.clientX - r.left + 12; if (x + tip.offsetWidth > r.width) x -= tip.offsetWidth + 24;
+  tip.style.left = x + "px"; tip.style.top = (ev.clientY - r.top - 10) + "px";
+}
+function updateStats() {
+  const vals = points.filter(p => p.strength_pct != null);
+  const s = vals.map(p => p.strength_pct).sort((a, b) => a - b);
+  $("stLock").textContent = vals.length ? vals.filter(p => p.lock).length : "–";
+  $("stMax").textContent = s.length ? s[s.length - 1].toFixed(0) + "%" : "–";
+  $("stMed").textContent = s.length ? s[Math.floor(s.length / 2)].toFixed(0) + "%" : "–";
+  $("tbody").innerHTML = vals.map(p => `<tr><td>${p.name}</td><td>${p.freq}</td><td>${p.strength_pct.toFixed(0)}</td><td>${p.lock ? "✓ agganciato" : "–"}</td></tr>`).join("");
+}
+
+// ---------- scan ----------
+function setStatus(id, msg, err) { $(id).textContent = msg; $(id).classList.toggle("err", !!err); }
+function stopScan() { es && es.close(); es = null; $("go").disabled = false; $("stop").disabled = true; }
+$("stop").onclick = () => { stopScan(); setStatus("status", "Scansione fermata."); };
+$("go").onclick = () => {
+  stopWatch();
+  const qs = mode === "tv" ? `mode=tv&5g=${$("c5g").checked ? 1 : 0}`
+    : `mode=sweep&start=${$("sStart").value}&stop=${$("sStop").value}&step=${$("sStep").value}`;
+  $("go").disabled = true; $("stop").disabled = false; $("bar").style.width = "0";
+  setStatus("status", "Avvio…");
+  es = new EventSource("/api/scan?" + qs);
+  es.addEventListener("start", e => {
+    const d = JSON.parse(e.data);
+    points = d.points.map(p => ({ ...p, strength_pct: null, pending: true }));
+    drawChart(); updateStats();
+  });
+  es.addEventListener("point", e => {
+    const d = JSON.parse(e.data);
+    points[d.index] = { ...points[d.index], ...d, pending: false };
+    $("bar").style.width = ((d.index + 1) / points.length * 100) + "%";
+    setStatus("status", `Misuro ${mode === "tv" ? "canale " + d.name + " · " : ""}${d.freq} MHz (${d.index + 1}/${points.length})`);
+    drawChart(); updateStats();
+  });
+  es.addEventListener("done", () => {
+    stopScan();
+    const n = points.filter(p => p.lock).length;
+    setStatus("status", n ? `Fatto: ${n} multiplex agganciati.` : "Fatto. Nessun multiplex agganciato: prova a spostare l'antenna o usane una esterna.");
+  });
+  es.addEventListener("fail", e => { stopScan(); setStatus("status", "Errore: " + JSON.parse(e.data).error, true); });
+  es.onerror = () => { if (es) { stopScan(); setStatus("status", "Connessione persa o chiavetta occupata.", true); } };
+};
+
+// ---------- live monitor ----------
+let hist = [], peak = 0;
+const WH = 160, WM = { l: 40, r: 8, t: 10, b: 22 };
+function drawWatch() {
+  const svg = $("wchart"); svg.innerHTML = "";
+  const iw = W - WM.l - WM.r, ih = WH - WM.t - WM.b, span = 60;
+  const now = hist.length ? hist[hist.length - 1].t : 0;
+  const x = t => WM.l + iw - ((now - t) / span) * iw, y = v => WM.t + ih - (v / 100) * ih;
+  for (const t of [0, 50, 100]) {
+    el("line", { x1: WM.l, x2: W - WM.r, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+    el("text", { x: WM.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = t + "%";
+  }
+  el("text", { x: WM.l, y: WH - 4 }, svg).textContent = "ultimi 60 secondi";
+  const pts = hist.filter(h => now - h.t <= span && h.strength_pct != null);
+  if (pts.length > 1) el("path", { d: pts.map((h, i) => (i ? "L" : "M") + x(h.t).toFixed(1) + "," + y(h.strength_pct).toFixed(1)).join(""),
+    fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  const last = pts[pts.length - 1];
+  if (last) el("circle", { cx: x(last.t), cy: y(last.strength_pct), r: 4, fill: last.lock ? "var(--good)" : "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+  const hit = el("rect", { x: WM.l, y: WM.t, width: iw, height: ih, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    if (!pts.length) return;
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+    const h = pts.reduce((a, b) => Math.abs(x(b.t) - sx) < Math.abs(x(a.t) - sx) ? b : a);
+    const tip = $("wtip"), wr = $("wwrap").getBoundingClientRect();
+    tip.innerHTML = `<b>${h.strength_pct.toFixed(0)}%</b> <span class="k">${Math.round(now - h.t)} s fa</span>${h.lock ? '<br><span class="lock">✓ agganciato</span>' : ""}`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(ev.clientX - wr.left + 12, wr.width - tip.offsetWidth) + "px"; tip.style.top = "0px";
+  });
+  hit.addEventListener("mouseleave", () => $("wtip").style.display = "none");
+}
+function stopWatch() { wes && wes.close(); wes = null; $("wGo").disabled = false; $("wStop").disabled = true; }
+$("wStop").onclick = () => { stopWatch(); setStatus("wStatus", "Monitor fermato."); };
+$("wGo").onclick = () => startWatch();
+function startWatch() {
+  stopScan(); stopWatch();
+  const f = parseFloat($("wFreq").value);
+  const bw = f < 300 ? 7 : 8;
+  hist = []; peak = 0; $("wPeak").textContent = "–";
+  $("wFreqLbl").textContent = `${f} MHz`;
+  $("wGo").disabled = true; $("wStop").disabled = false;
+  setStatus("wStatus", "Sintonizzo…");
+  wes = new EventSource(`/api/watch?freq=${f}&bw=${bw}`);
+  wes.addEventListener("point", e => {
+    const d = JSON.parse(e.data); hist.push(d); if (hist.length > 400) hist.shift();
+    if (d.strength_pct != null) {
+      $("wVal").innerHTML = `${d.strength_pct.toFixed(0)}<small>%</small>`;
+      peak = Math.max(peak, d.strength_pct); $("wPeak").textContent = peak.toFixed(0) + "%";
+    }
+    $("wLock").innerHTML = d.lock ? '<span class="lock">✓ sì</span>' : (d.signal ? "segnale, no lock" : "no");
+    setStatus("wStatus", "In ascolto su " + f + " MHz.");
+    drawWatch();
+  });
+  wes.addEventListener("fail", e => { stopWatch(); setStatus("wStatus", "Errore: " + JSON.parse(e.data).error, true); });
+  wes.onerror = () => { if (wes) { stopWatch(); setStatus("wStatus", "Connessione persa o chiavetta occupata.", true); } };
+}
+
+setMode("tv"); drawChart(); drawWatch();
+// ?scan=1 starts a scan on load (e.g. a kiosk screen)
+if (new URLSearchParams(location.search).get("scan") === "1") $("go").click();
+</script>
+</body>
+</html>
